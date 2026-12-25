@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#07090f" />
+  <meta name="description" content="GhostScrub shows what your photos leak and strips GPS and hidden metadata in one tap, 100% in your browser. Part of the Youcognito Virtual Privacy Ecosystem." />
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <title>GhostScrub | Youcognito Virtual Privacy Ecosystem</title>
+  <link rel="canonical" href="https://ghostscrub.vercel.app/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://ghostscrub.vercel.app/" />
+  <meta property="og:site_name" content="GhostScrub · Youcognito" />
+  <meta property="og:title" content="GhostScrub | See What Your Photos Leak" />
+  <meta property="og:description" content="See hidden GPS, camera, and timestamp metadata, then strip it in one tap. 100% in your browser. Zero uploads. First scrub is free. Built on Base." />
+  <meta property="og:image" content="https://ghostscrub.vercel.app/og-preview.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:type" content="image/png" />
+  <meta property="og:image:alt" content="GhostScrub: See what your photos leak. Strip GPS and hidden metadata. Built on Base." />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="GhostScrub | See What Your Photos Leak" />
+  <meta name="twitter:description" content="See hidden GPS, camera, and timestamp metadata, then strip it in one tap. 100% in your browser. Zero uploads. First scrub is free. Built on Base." />
+  <meta name="twitter:image" content="https://ghostscrub.vercel.app/og-preview.png" />
+  <meta name="twitter:image:alt" content="GhostScrub: See what your photos leak. Strip GPS and hidden metadata. Built on Base." />
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <div class="bg-glow" aria-hidden="true"></div>
+  <main class="app">
+    <header class="top">
+      <div class="brand">
+        <img class="logo" src="/youcog-ghost-icon.png" alt="" aria-hidden="true" width="46" height="46" />
+        <div>
+          <h1>GhostScrub</h1>
+          <a class="eco" href="https://youcognito.com" target="_blank" rel="noopener">Part of the Youcognito Virtual Privacy Ecosystem</a>
+        </div>
+      </div>
+    </header>
+
+    <section class="hero" id="hero">
+      <p>See what your photos leak. Strip GPS and hidden metadata in one tap. 100% in your browser. <strong>Your first scrub is free.</strong></p>
+    </section>
+
+    <section class="panel">
+      <div class="card">
+        <div class="card-head"><span class="step">1</span><h2>Choose a photo</h2><span class="badge free" id="freeBadge">First scrub free</span></div>
+        <label id="drop" class="drop" for="photoFile">
+          <input id="photoFile" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" />
+          <span class="drop-title">Tap to upload a JPG, PNG, or WebP</span>
+          <span class="drop-sub">Your photo never leaves your phone.</span>
+        </label>
+        <button id="sampleBtn" class="btn secondary" type="button">Use Sample Leaky Photo</button>
+        <div id="previewWrap" class="preview" hidden>
+          <img id="previewImg" alt="Selected photo preview" />
+          <p id="fileInfo" class="muted small"></p>
+        </div>
+        <p id="loadStatus" class="status" role="status" aria-live="polite"></p>
+      </div>
+
+      <div class="card" id="reportCard" hidden>
+        <div class="card-head"><span class="step">2</span><h2>Leak X-Ray</h2></div>
+        <p id="leakCount" class="leak-count"></p>
+        <div id="leakList" class="leaks"></div>
+      </div>
+
+      <div class="card" id="scrubCard" hidden>
+        <div class="card-head"><span class="step">3</span><h2>Scrub</h2></div>
+        <label class="toggle" for="deepClean">
+          <input id="deepClean" type="checkbox" />
+          <span><strong>Deep Pixel Clean</strong><span>Re-encode pixels to also wipe hidden steganography and invisible watermarks. Off by default so the photo stays lossless.</span></span>
+        </label>
+        <button id="scrubBtn" class="btn primary big" type="button" style="margin-top:14px">Scrub All Metadata</button>
+        <p id="scrubStatus" class="status" role="status" aria-live="polite"></p>
+      </div>
+
+      <div class="card" id="gateCard" hidden>
+        <div class="card-head"><span class="step">2</span><h2 id="gateTitle">Free Scrub Used</h2></div>
+        <p id="gateStatus" class="status locked" role="status" aria-live="polite">Your free first scrub has been used. Donate on Base or connect a wallet holding 10,000,000 YOUCOG to scrub more photos.</p>
+        <div id="gateSupport" class="support" hidden></div>
+        <div id="passOptions" class="pass-options">
+          <div class="path">
+            <h3>10,000,000 YOUCOG Community Token Pass</h3>
+            <button id="connectWallet" class="btn secondary" type="button">Connect Base Wallet</button>
+            <div class="or"><span>or check any Base address</span></div>
+            <label class="lbl" for="manualAddress">Base wallet address</label>
+            <div class="inline">
+              <input id="manualAddress" type="text" placeholder="0x..." autocomplete="off" autocapitalize="off" spellcheck="false" />
+              <button id="checkAddress" class="btn secondary" type="button">Check</button>
+            </div>
+          </div>
+          <div class="path">
+            <h3>Voluntary USDC Donation on Base</h3>
+            <label class="lbl" for="txHashInput">Base USDC donation transaction hash</label>
+            <div class="inline">
+              <input id="txHashInput" type="text" placeholder="0x..." autocomplete="off" autocapitalize="off" spellcheck="false" />
+              <button id="verifyTx" class="btn secondary" type="button">Verify</button>
+            </div>
+            <p class="muted small">A verified donation of 1.00 USDC or more on Base to <span class="mono pay-addr"></span> unlocks more scrubs.</p>
+          </div>
+        </div>
+      </div>
+
+      <div id="resultCard" class="card result" hidden>
+        <div class="card-head"><span class="step ok">&#10003;</span><h2>Verified clean</h2></div>
+        <div class="compare">
+          <div class="box"><span class="num" id="beforeCount">0</span><span class="cap">leaks before</span></div>
+          <div class="arrow" aria-hidden="true">→</div>
+          <div class="box"><span class="num" id="afterCount">0</span><span class="cap">leaks remaining</span></div>
+        </div>
+        <p id="compareLine" class="leak-count clean"></p>
+        <p id="sizeLine" class="saved"></p>
+        <p id="resultName" class="muted small"></p>
+        <div class="btn-row">
+          <a id="downloadBtn" class="btn primary" download>Download Clean Photo</a>
+        </div>
+        <div id="postScrubSupport" class="support" hidden></div>
+      </div>
+    </section>
+
+    <section class="card ecosystem">
+      <h2>Youcognito Virtual Privacy Ecosystem</h2>
+      <div class="companions">
+        <div class="companion"><span class="badge free">Live</span><h3>GhostVault</h3><p>Hide an encrypted secret inside a normal photo, right in your browser.</p><a class="btn secondary" href="https://ghostvault-zeta.vercel.app" target="_blank" rel="noopener">Open GhostVault</a></div>
+        <div class="companion"><span class="badge soon">Coming soon</span><h3>GhostDrop</h3><p>Burn-after-reading links for sensitive notes and files, with the key kept in the link itself.</p></div>
+      </div>
+      <a class="btn secondary" href="https://youcognito.com" target="_blank" rel="noopener">Visit youcognito.com</a>
+    </section>
+
+    <footer class="foot">
+      <p class="built-on"><span class="base-mark" aria-hidden="true"></span>Built on Base · Youcognito Virtual Privacy Ecosystem</p>
+      <p>Photos are inspected and scrubbed in your browser. GhostScrub servers never receive your photo.</p>
+      <nav class="eco-links" aria-label="Ecosystem">
+        <a href="https://youcognito.com" target="_blank" rel="noopener">youcognito.com</a>
+        <a href="https://ghostvault-zeta.vercel.app" target="_blank" rel="noopener">GhostVault</a>
+        <span>GhostDrop (coming soon)</span>
+      </nav>
+    </footer>
+  </main>
+
+  <template id="supportTemplate">
+    <div class="support-inner">
+      <p class="support-kicker" data-kicker>Thanks for trying GhostScrub</p>
+      <h3 class="support-title" data-title>Enjoyed your free scrub?</h3>
+      <div class="support-block">
+        <h4>Support the Base privacy ecosystem</h4>
+        <p class="muted small">If GhostScrub was useful, consider a voluntary donation to support the Base privacy ecosystem.</p>
+        <p class="addr-line"><span class="mono pay-addr"></span></p>
+        <div class="btn-row">
+          <button class="btn secondary donate-btn" type="button">Donate $1 USDC on Base</button>
+          <button class="btn secondary copy-addr-btn" type="button">Copy Base Address</button>
+        </div>
+        <p class="status donate-status" role="status" aria-live="polite"></p>
+      </div>
+      <div class="support-block mission">
+        <h4>Hold 10,000,000 YOUCOG</h4>
+        <p class="muted small">Hold 10,000,000 YOUCOG, the Youcognito community token on Base (<span class="mono">0x92Bff5D88157114DfC4a0A00F3496AA7e2E7EbA3</span>), for unlimited GhostScrub cleans and to unlock the Deep AI Mission on youcognito.com.</p>
+        <a class="btn primary mission-btn" href="https://youcognito.com" target="_blank" rel="noopener">Open the Deep AI Mission on youcognito.com</a>
+      </div>
+    </div>
+  </template>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
