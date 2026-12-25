@@ -201,3 +201,11 @@ test("live YOUCOG holder balance check", async () => {
   const holder = await checkHolder("0x3067ab541253746AB353b842Fdc0970ffBDe13c7");
   assert.equal(holder.authorized, true, JSON.stringify(holder));
 });
+
+test("EXIF orientation tag 0x0112 is parsed", async () => {
+  const bytes = new Uint8Array(fs.readFileSync(new URL("./fixtures/orient6.jpg", import.meta.url)));
+  const report = await inspectImage(bytes);
+  assert.equal(report.orientation, 6);
+  const plain = await inspectImage(new Uint8Array(tinyJpg));
+  assert.equal(plain.orientation, 1);
+});

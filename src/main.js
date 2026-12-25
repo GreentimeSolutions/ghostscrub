@@ -178,25 +178,64 @@ $("sampleBtn").addEventListener("click", async () => {
   }
 });
 
-async function deepClean(bytes, format) {
-  const blob = new Blob([bytes], { type: mimeFor(format) });
-  const bmp = await createImageBitmap(blob);
+function canvasToBlob(canvas, mime, quality) {
+  return new Promise((resolve, reject) => canvas.toBlob((b) => b ? resolve(b) : reject(new Error("Could not export the cleaned photo.")), mime, quality));
+}
+
+// Apply EXIF orientation to raw pixels. Used only after metadata (including the
+// orientation tag) has been stripped, so the browser cannot also rotate the image.
+function drawOriented(ctx, bmp, orientation, rawW, rawH) {
+  switch (orientation) {
+    case 2: ctx.translate(rawW, 0); ctx.scale(-1, 1); break;
+    case 3: ctx.translate(rawW, rawH); ctx.rotate(Math.PI); break;
+    case 4: ctx.translate(0, rawH); ctx.scale(1, -1); break;
+    case 5: ctx.rotate(0.5 * Math.PI); ctx.scale(1, -1); break;
+    case 6: ctx.translate(rawH, 0); ctx.rotate(0.5 * Math.PI); break;
+    case 7: ctx.translate(rawH, rawW); ctx.rotate(0.5 * Math.PI); ctx.scale(-1, 1); break;
+    case 8: ctx.translate(0, rawW); ctx.rotate(-0.5 * Math.PI); break;
+    default: break;
+  }
+  ctx.drawImage(bmp, 0, 0);
+}
+
+async function reencodeUpright(bytes, format, orientation, originalSize) {
+  // Strip metadata first so decoding sees the raw stored pixels, never an
+  // already-rotated bitmap. Then bake orientation 2..8 into the pixels.
+  const stripped = scrubImage(bytes).bytes;
+  const blob = new Blob([stripped], { type: mimeFor(format) });
+  let bmp;
+  try {
+    bmp = await createImageBitmap(blob, { imageOrientation: "none" });
+  } catch {
+    bmp = await createImageBitmap(blob);
+  }
+  const rawW = bmp.width;
+  const rawH = bmp.height;
+  const swap = orientation >= 5 && orientation <= 8;
   const c = document.createElement("canvas");
-  c.width = bmp.width;
-  c.height = bmp.height;
+  c.width = swap ? rawH : rawW;
+  c.height = swap ? rawW : rawH;
   const ctx = c.getContext("2d");
   if (format === "jpeg") {
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, c.width, c.height);
   }
-  ctx.drawImage(bmp, 0, 0);
+  drawOriented(ctx, bmp, orientation, rawW, rawH);
   bmp.close && bmp.close();
+
   const mime = mimeFor(format);
-  const outBlob = await new Promise((resolve, reject) => c.toBlob((b) => b ? resolve(b) : reject(new Error("Deep clean failed.")), mime, format === "png" ? undefined : 0.92));
-  let out = new Uint8Array(await outBlob.arrayBuffer());
-  // Canvas may emit a different container; strip metadata from whatever it produced.
-  const scrubbed = scrubImage(out);
-  return scrubbed;
+  let quality = format === "png" ? undefined : 0.88;
+  let outBlob = await canvasToBlob(c, mime, quality);
+  // Keep the cleaned file from growing past the original when a re-encode is required.
+  if (format !== "png" && originalSize && outBlob.size > originalSize) {
+    for (const q of [0.82, 0.76, 0.70]) {
+      const smaller = await canvasToBlob(c, mime, q);
+      if (smaller.size < outBlob.size) outBlob = smaller;
+      if (outBlob.size <= originalSize) break;
+    }
+  }
+  const out = new Uint8Array(await outBlob.arrayBuffer());
+  return scrubImage(out);
 }
 
 function renderGate() {
@@ -433,10 +472,15 @@ $("scrubBtn").addEventListener("click", async () => {
     const before = state.report || await inspectImage(state.bytes);
     let cleaned;
     let outFormat = state.format;
-    if ($("deepClean").checked) {
-      const deep = await deepClean(state.bytes, state.format);
-      cleaned = deep.bytes;
-      outFormat = deep.format;
+    const orientation = before.orientation || 1;
+    const deep = $("deepClean").checked;
+    const bake = (orientation >= 2 && orientation <= 8) || deep;
+    let bakedOrientation = false;
+    if (bake) {
+      const encoded = await reencodeUpright(state.bytes, state.format, orientation, state.bytes.length);
+      cleaned = encoded.bytes;
+      outFormat = encoded.format;
+      bakedOrientation = orientation >= 2 && orientation <= 8;
     } else {
       cleaned = scrubImage(state.bytes).bytes;
     }
@@ -455,7 +499,19 @@ $("scrubBtn").addEventListener("click", async () => {
     $("sizeLine").textContent = saved > 0
       ? "File size saved: " + formatBytes(saved) + " (" + formatBytes(state.bytes.length) + " -> " + formatBytes(cleaned.length) + ")"
       : "File size: " + formatBytes(state.bytes.length) + " -> " + formatBytes(cleaned.length);
-    $("resultName").textContent = "Saved as " + filename + ($("deepClean").checked ? " · Deep Pixel Clean" : " · lossless metadata strip");
+    $("resultName").textContent = "Saved as " + filename + (deep ? " · Deep Pixel Clean" : bakedOrientation ? " · orientation baked upright" : " · lossless metadata strip");
+    const note = $("orientNote");
+    if (note) {
+      note.hidden = !bakedOrientation;
+      note.textContent = bakedOrientation ? "Orientation baked upright before stripping EXIF" : "";
+    }
+    if (state.cleanPreviewUrl) URL.revokeObjectURL(state.cleanPreviewUrl);
+    state.cleanPreviewUrl = URL.createObjectURL(blob);
+    const cleanPreview = $("cleanPreview");
+    if (cleanPreview) {
+      cleanPreview.src = state.cleanPreviewUrl;
+      cleanPreview.hidden = false;
+    }
     $("resultCard").hidden = false;
     setStatus(status, after.leakCount === 0 ? "Done. Verified 0 leaks remaining. The clean photo was made in your browser." : "Scrub finished, but " + after.leakCount + " metadata items remain.", after.leakCount === 0 ? "ok" : "err");
 

@@ -134,9 +134,9 @@ function fmtCoord(n, pos, neg) {
 export function parseExifTiff(tiffBytes) {
   const t = readTiff(tiffBytes);
   const findings = [];
-  if (!t) return { findings, gps: null, thumbnail: false };
+  if (!t) return { findings, gps: null, thumbnail: false, orientation: 1 };
   const ifd0 = t.readIfd(t.first);
-  if (!ifd0) return { findings, gps: null, thumbnail: false };
+  if (!ifd0) return { findings, gps: null, thumbnail: false, orientation: 1 };
 
   const str = (ifd, tag) => {
     const e = findTag(ifd, tag);
@@ -229,7 +229,18 @@ export function parseExifTiff(tiffBytes) {
   }
   if (thumbnail) findings.push(leak("medium", "Embedded EXIF thumbnail", "A smaller preview image is stored inside the metadata and can survive some edits."));
 
-  return { findings, gps, thumbnail };
+  let orientation = 1;
+  const orientEntry = findTag(ifd0, 0x0112);
+  if (orientEntry) {
+    const ov = t.values(orientEntry);
+    const n = Array.isArray(ov) ? Number(ov[0]) : Number(ov);
+    if (n >= 1 && n <= 8) orientation = n;
+  }
+  if (orientation >= 2 && orientation <= 8) {
+    findings.push(leak("low", "EXIF orientation", "Orientation " + orientation + " (photo is stored rotated or flipped and relies on this tag to display upright)"));
+  }
+
+  return { findings, gps, thumbnail, orientation };
 }
 
 function exifFromApp1(data) {
@@ -617,14 +628,64 @@ function concat(parts) {
   return out;
 }
 
+function orientationFromTiff(tiff) {
+  const parsed = parseExifTiff(tiff);
+  return parsed.orientation || 1;
+}
+
+export function readOrientation(bytes) {
+  const format = detectFormat(bytes);
+  if (format === "jpeg") {
+    for (const s of jpegSegments(bytes)) {
+      if (s.kind !== "seg" || s.marker !== 0xe1) continue;
+      const tiff = exifFromApp1(s.data);
+      if (tiff) return orientationFromTiff(tiff);
+    }
+    return 1;
+  }
+  if (format === "png") {
+    for (const c of pngChunks(bytes)) {
+      if (c.type !== "eXIf") continue;
+      let tiff = c.data;
+      if (startsWithAscii(tiff, "Exif")) tiff = tiff.subarray(6);
+      return orientationFromTiff(tiff);
+    }
+    return 1;
+  }
+  if (format === "webp") {
+    for (const c of webpChunks(bytes)) {
+      if (c.type !== "EXIF") continue;
+      let tiff = c.data;
+      if (startsWithAscii(tiff, "Exif")) tiff = tiff.subarray(6);
+      return orientationFromTiff(tiff);
+    }
+  }
+  return 1;
+}
+
+export function jpegPixelSize(bytes) {
+  if (detectFormat(bytes) !== "jpeg") return null;
+  for (const s of jpegSegments(bytes)) {
+    if (s.kind !== "seg" || !s.data) continue;
+    const m = s.marker;
+    const sof = (m >= 0xc0 && m <= 0xc3) || (m >= 0xc5 && m <= 0xc7) || (m >= 0xc9 && m <= 0xcb) || (m >= 0xcd && m <= 0xcf);
+    if (!sof || s.data.length < 5) continue;
+    const height = (s.data[1] << 8) | s.data[2];
+    const width = (s.data[3] << 8) | s.data[4];
+    return { width, height };
+  }
+  return null;
+}
+
 export async function inspectImage(bytes) {
   const format = detectFormat(bytes);
-  if (!format) return { format: null, leaks: [], leakCount: 0, error: "Unsupported file. Use a JPG, PNG, or WebP photo." };
+  if (!format) return { format: null, leaks: [], leakCount: 0, orientation: 1, error: "Unsupported file. Use a JPG, PNG, or WebP photo." };
   let leaks = [];
   if (format === "jpeg") leaks = inspectJpeg(bytes);
   else if (format === "png") leaks = await inspectPng(bytes);
   else leaks = inspectWebp(bytes);
-  return { format, leaks, leakCount: leaks.length };
+  const orientation = readOrientation(bytes);
+  return { format, leaks, leakCount: leaks.length, orientation };
 }
 
 export function scrubImage(bytes) {
